@@ -68,7 +68,6 @@ mod json;
 #[cfg(feature = "jsonschema_validation")]
 mod json_validation;
 mod regex_rewrite;
-pub mod substring;
 pub use grammar_builder::{GrammarBuilder, NodeRef};
 pub use json::compiler::JsonCompileOptions;
 pub use json::json_merge;

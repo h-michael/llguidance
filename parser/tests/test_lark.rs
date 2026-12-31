@@ -1,4 +1,3 @@
-use llguidance::substring::chunk_into_words;
 use rand::{rngs::SmallRng, Rng, SeedableRng};
 use serde_json::json;
 
@@ -254,9 +253,18 @@ fn test_lark_syntax_perc() {
         "failed to parse %llguidance declaration",
     );
 
-    lark_ok(r#" start: %regex { "substring_words": "foo bar" } "#);
-    lark_ok(r#" start: %regex { "substring_chars": "foo bar" } "#);
-    lark_ok(r#" start: %regex { "substring_chunks": ["foo", "bar"] } "#);
+    lark_err_test(
+        r#" start: %regex { "substring_words": "foo bar" } "#,
+        "substring matching in %regex is not supported",
+    );
+    lark_err_test(
+        r#" start: %regex { "substring_chars": "foo bar" } "#,
+        "substring matching in %regex is not supported",
+    );
+    lark_err_test(
+        r#" start: %regex { "substring_chunks": ["foo", "bar"] } "#,
+        "substring matching in %regex is not supported",
+    );
 
     lark_err_test(
         r#" start: %regex { "substring_words": true } "#,
@@ -380,99 +388,6 @@ fn test_repeat() {
     );
 }
 
-#[test]
-fn test_lexeme_substring_general() {
-    for grm in &[
-        r#" start: "A" %regex { "substring_words": "foo bar baz" } "B" "#,
-        r#" start: SUB
-            SUB: "A" %regex { "substring_words": "foo bar baz" } "B" "#,
-    ] {
-        lark_str_test_many(
-            grm,
-            &[
-                "AfooB",
-                "Abar bazB",
-                "AbazB",
-                "Afoo bar bazB",
-                "Afoo bar B",
-                "A bar bazB",
-                "AB",
-            ],
-            &["FINAL_REJECT:Afoo bar baz", "AfoB"],
-        );
-    }
-
-    lark_str_test_many(
-        r#" start: "A" %regex { "substring_chunks": ["foo", " bar", " baz"] } "B" "#,
-        &[
-            "AfooB",
-            "A bar bazB",
-            "A bazB",
-            "Afoo bar bazB",
-            "Afoo barB",
-            "AB",
-            "A bar bazB",
-        ],
-        &["FINAL_REJECT:Afoo bar baz", "AfoB"],
-    );
-}
-
-#[test]
-fn test_lexeme_substring_chars_ascii() {
-    lark_str_test_many(
-        r#"start: %regex { "substring_chars": "The quick brown fox jumps over the lazy dog." }"#,
-        &[
-            "The quick brown fox jumps over the lazy dog.",
-            "The quick brown fox",
-            "he quick brow",
-            "fox jump",
-            "dog.",
-        ],
-        &["brown fx"],
-    );
-}
-
-#[test]
-fn test_lexeme_substring_chars_unicode() {
-    lark_str_test_many(
-        r#"start: %regex { "substring_chars": "빠른 갈색 여우가 게으른 개를 뛰어넘었다." }"#,
-        &[
-            "빠른 갈색 여우가 게으른 개를 뛰어넘었다.",
-            "빠른 갈색 여우가 게으른",
-            "른 갈색 여우",
-            "여우가 게으",
-            "뛰어넘었다.",
-        ],
-        &["갈색 여가"],
-    );
-}
-
-#[test]
-fn test_lexeme_substring_words_ascii() {
-    lark_str_test_many(
-        r#"start: %regex { "substring_words": "The quick brown fox jumps over the lazy dog." }"#,
-        &[
-            "The quick brown fox jumps over the lazy dog.",
-            "The quick brown fox",
-            "dog.",
-        ],
-        &["he quick brow", "FINAL_REJECT:fox jump", "brown fx"],
-    );
-}
-
-#[test]
-fn test_lexeme_substring_words_unicode() {
-    lark_str_test_many(
-        r#"start: %regex { "substring_words": "빠른 갈색 여우가 게으른 개를 뛰어넘었다." }"#,
-        &[
-            "빠른 갈색 여우가 게으른 개를 뛰어넘었다.",
-            "빠른 갈색 여우가 게으른",
-            "뛰어넘었다.",
-        ],
-        &["른 갈색 여우", "FINAL_REJECT:여우가 게으", "갈색 여가"],
-    );
-}
-
 fn gen_words(seed: u32, num_words: usize) -> String {
     let letters = "abcdefghijklmnopqrstuvwxyzABCDEFGHIJKLMNOPQRSTUVWXYZ0123456789,.";
     let mut rnd = SmallRng::seed_from_u64((seed + 1) as u64);
@@ -529,32 +444,6 @@ fn test_large_select() {
 }
 
 #[test]
-fn test_large_substring_words() {
-    let words_str = gen_words(1, 5000);
-    let words = chunk_into_words(&words_str);
-    let grm = format!(
-        "start: %regex {{ \"substring_words\": {} }}",
-        quote_str(&words_str)
-    );
-
-    let mtch = words[50..100].to_vec().join("");
-    let no_mtch = format!("{}{}", mtch, "XXX");
-    lark_str_test_many_quiet(&grm, &[&mtch], &[&no_mtch]);
-}
-
-#[test]
-fn test_large_substring_chars() {
-    let chars = gen_words(2, 15000)[..10000].to_string();
-    let grm = format!(
-        "start: %regex {{ \"substring_chars\": {} }}",
-        quote_str(&chars)
-    );
-    let mtch = chars[50..100].to_string();
-    let no_mtch = format!("{}{}", mtch, "XXX");
-    lark_str_test_many_quiet(&grm, &[&mtch], &[&no_mtch]);
-}
-
-#[test]
 fn test_lexer_amb() {
     lark_str_test_many(
         r#"start: "'foo'" /a+/ | STRING /b+/
@@ -582,15 +471,10 @@ SEARCH: "\n<<<<<<< SEARCH\n"
 file_0: "gbnf_to_lark.py" SEARCH FILE_0 replace
 a_file: file_0
 
-FILE_0: %regex {
-  "substring_chunks": [
-    "foo\n",
-    "bar\n",
-    "baz\n",
-    "line\n",
-    "line\n"
-  ]
-}
+// any contiguous run of the lines foo, bar, baz, line, line
+FILE_0: ("foo\n" FROM_BAR)? | FROM_BAR | FROM_BAZ | "line\n"~0..2
+FROM_BAR: ("bar\n" FROM_BAZ)?
+FROM_BAZ: ("baz\n" "line\n"~0..2)?
 "#;
 
     fn repl_block(filename: &str, src: &str, dst: &str) -> String {
@@ -931,24 +815,6 @@ fn test_nested_lark() {
         &["afoo", "abfoo", "aaaaaaBar"],
         &["FINAL_REJECT:a", "afooa"],
     );
-}
-
-#[test]
-fn test_large_real_substring() {
-    let data = include_str!("data/ulysses.md");
-    // 240k is the limit for 1M fuel
-    let data = data[..200_000].to_string();
-    let grm = format!(
-        r#"
-            start: %regex {{ "substring_words": {} }}
-        "#,
-        quote_str(&data)
-    );
-    let mtch = data.split_inclusive(' ').collect::<Vec<_>>()[50..250]
-        .to_vec()
-        .join("");
-    let no_mtch = format!("{}{}", mtch, "XXX");
-    lark_str_test_many_quiet(&grm, &[&mtch], &[&no_mtch]);
 }
 
 #[test]

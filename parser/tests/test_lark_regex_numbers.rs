@@ -77,7 +77,6 @@ fn numbers_are_terminals(#[case] terminal: &str, #[case] valid: &[&str], #[case]
 }
 
 #[rstest]
-#[case::substring(json!({"substring_words": "a b"}), &["a b"])]
 #[case::number(json!({"type": "integer", "maximum": 7}), &["7"])]
 fn serialized_regexes_compile_again(#[case] regex: Value, #[case] valid: &[&str]) {
     let regex: RegexExt = serde_json::from_value(regex).unwrap();

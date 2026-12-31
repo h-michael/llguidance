@@ -1,7 +1,6 @@
 use crate::{
     earley::{int_ranges::IntRanges, ParamCond, ParamExpr},
     grammar_builder::{GrammarResult, RegexId},
-    substring::substring,
     HashMap,
 };
 use anyhow::{anyhow, bail, ensure, Context, Result};
@@ -13,7 +12,6 @@ use crate::{
         GenGrammarOptions, GenOptions, GrammarId, LLGuidanceOptions, NodeProps, RegexExt, SkipSpec,
     },
     json::json_merge,
-    substring::{chunk_into_chars, chunk_into_words},
     GrammarBuilder, JsonCompileOptions, NodeRef,
 };
 
@@ -845,17 +843,5 @@ fn compile_lark_regex(builder: &mut GrammarBuilder, l: RegexExt) -> Result<Regex
         return builder.regex.add_ast(ast);
     }
 
-    let bld = &mut builder.regex.spec.regex_builder;
-
-    let eref = if let Some(s) = l.substring_words {
-        substring(bld, chunk_into_words(&s))?
-    } else if let Some(s) = l.substring_chars {
-        substring(bld, chunk_into_chars(&s))?
-    } else if let Some(s) = l.substring_chunks {
-        substring(bld, s.iter().map(|s| s.as_str()).collect())?
-    } else {
-        unreachable!()
-    };
-
-    Ok(eref)
+    bail!("substring matching in %regex is not supported in this fork")
 }

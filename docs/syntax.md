@@ -282,6 +282,9 @@ Additionally, "structured" regex nodes can be defined using `%regex { ... }` syn
 
 #### Substring
 
+This fork removes substring matching: a grammar that uses it is rejected with an error.
+The text below describes the upstream behavior.
+
 `%regex { "substring_chunks": lst }` will match `lst[n:m].join("")` for some `n <= m <= len(lst)`.
 Additionally `substring_words` or `substring_chars` can be specified.
 For example:
